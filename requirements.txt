@@ -1,0 +1,7 @@
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+# optional, for the PyTorch extension in extension/pytorch_autoencoder_skeleton.py
+# torch
