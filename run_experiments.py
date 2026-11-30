@@ -58,36 +58,26 @@ def experiment_embeddings(n_leaves=8, cells=40, reps=8, k=8):
     return pd.DataFrame(rows)
 
 
-def _four_point_additivity(D, tol=1e-9):
-    """Fraction of leaf quadruples satisfying the four-point (additivity) condition.
+def _four_point_violation(D):
+    """Relative four-point violation for all quadruples.
 
-    A metric is additive iff for every quadruple (i,j,k,l) the two largest of
-    d(i,j)+d(k,l), d(i,k)+d(j,l), d(i,l)+d(j,k) are equal. Returns
-    (fraction_additive, max_violation).
+    For each quadruple, sort the three sums s = d(i,j)+d(k,l), d(i,k)+d(j,l),
+    d(i,l)+d(j,k) and return (s_max - s_mid) / s_max. This is 0 for a perfectly
+    additive (tree) metric and scale-free, so it is comparable across noise levels.
     """
+    from itertools import combinations
     n = D.shape[0]
-    total = 0
-    ok = 0
-    max_viol = 0.0
-    for i in range(n):
-        for j in range(i + 1, n):
-            for k in range(j + 1, n):
-                for l in range(k + 1, n):
-                    s1 = D[i, j] + D[k, l]
-                    s2 = D[i, k] + D[j, l]
-                    s3 = D[i, l] + D[j, k]
-                    a, b, c = sorted([s1, s2, s3])
-                    viol = c - b
-                    if viol > max_viol:
-                        max_viol = viol
-                    total += 1
-                    if viol <= tol:
-                        ok += 1
-    return ok / total, max_viol
+    rel = []
+    for i, j, k, l in combinations(range(n), 4):
+        s = sorted([D[i, j] + D[k, l],
+                    D[i, k] + D[j, l],
+                    D[i, l] + D[j, k]])
+        if s[2] > 0:
+            rel.append((s[2] - s[1]) / s[2])
+    return np.array(rel)
 
 
 def experiment_additivity(n_leaves=16, reps=5):
-    """How close are L1 CN distances to being additive, as a function of noise?"""
     rows = []
     for sigma in NOISE:
         for rep in range(reps):
@@ -95,9 +85,12 @@ def experiment_additivity(n_leaves=16, reps=5):
             sim = simulate_clones(n_leaves, rng)
             X = add_noise(sim["cn"], sigma, rng)
             D = l1_distance_matrix(X)
-            frac, maxv = _four_point_additivity(D)
+            rel = _four_point_violation(D)
+            iu = np.triu_indices(D.shape[0], k=1)
             rows.append(dict(noise=sigma, rep=rep,
-                             frac_additive=frac, max_violation=maxv))
+                             median_rel_violation=float(np.median(rel)),
+                             p95_rel_violation=float(np.percentile(rel, 95)),
+                             mean_pairwise_l1=float(D[iu].mean())))
     return pd.DataFrame(rows)
 
 
@@ -124,7 +117,7 @@ if __name__ == "__main__":
 
     a = experiment_additivity()
     a.to_csv(f"{OUT}/additivity.csv", index=False)
-    print(a.groupby("noise")[["frac_additive", "max_violation"]].mean().round(3))
+    print(a.groupby("noise")[["median_rel_violation", "p95_rel_violation", "mean_pairwise_l1"]].mean().round(3))
 
     e = experiment_embeddings()
     e.to_csv(f"{OUT}/embeddings.csv", index=False)
