@@ -19,6 +19,8 @@ from cnsim.simulate import simulate_clones, add_noise, sample_cells
 from cnsim.trees import (l1_distance_matrix, upgma_clades, neighbor_joining_clades,
                          rf_distance, shuffled_baseline)
 from cnsim.embed import pca_embed, autoencoder_embed, cluster_ari
+from extension.torch_ae import torch_ae_embed
+from extension.torch_ae import torch_ae_embed
 
 OUT = "results"
 os.makedirs(OUT, exist_ok=True)
@@ -51,7 +53,51 @@ def experiment_embeddings(n_leaves=8, cells=40, reps=8, k=8):
             rows.append(dict(noise=sigma, rep=rep,
                              raw=cluster_ari(X, labels, n_leaves),
                              PCA=cluster_ari(pca_embed(X, k), labels, n_leaves),
-                             autoencoder=cluster_ari(autoencoder_embed(X, k), labels, n_leaves)))
+                             autoencoder=cluster_ari(autoencoder_embed(X, k), labels, n_leaves),
+                             torch_ae=cluster_ari(torch_ae_embed(X, k, seed=0), labels, n_leaves)))
+    return pd.DataFrame(rows)
+
+
+def _four_point_additivity(D, tol=1e-9):
+    """Fraction of leaf quadruples satisfying the four-point (additivity) condition.
+
+    A metric is additive iff for every quadruple (i,j,k,l) the two largest of
+    d(i,j)+d(k,l), d(i,k)+d(j,l), d(i,l)+d(j,k) are equal. Returns
+    (fraction_additive, max_violation).
+    """
+    n = D.shape[0]
+    total = 0
+    ok = 0
+    max_viol = 0.0
+    for i in range(n):
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                for l in range(k + 1, n):
+                    s1 = D[i, j] + D[k, l]
+                    s2 = D[i, k] + D[j, l]
+                    s3 = D[i, l] + D[j, k]
+                    a, b, c = sorted([s1, s2, s3])
+                    viol = c - b
+                    if viol > max_viol:
+                        max_viol = viol
+                    total += 1
+                    if viol <= tol:
+                        ok += 1
+    return ok / total, max_viol
+
+
+def experiment_additivity(n_leaves=16, reps=5):
+    """How close are L1 CN distances to being additive, as a function of noise?"""
+    rows = []
+    for sigma in NOISE:
+        for rep in range(reps):
+            rng = np.random.default_rng(3000 + 100 * rep + int(sigma * 10))
+            sim = simulate_clones(n_leaves, rng)
+            X = add_noise(sim["cn"], sigma, rng)
+            D = l1_distance_matrix(X)
+            frac, maxv = _four_point_additivity(D)
+            rows.append(dict(noise=sigma, rep=rep,
+                             frac_additive=frac, max_violation=maxv))
     return pd.DataFrame(rows)
 
 
@@ -76,8 +122,12 @@ if __name__ == "__main__":
          "Tree reconstruction from noisy CN profiles", f"{OUT}/tree_reconstruction.png")
     print(t.groupby("noise")[["UPGMA", "NJ", "shuffled"]].mean().round(3))
 
+    a = experiment_additivity()
+    a.to_csv(f"{OUT}/additivity.csv", index=False)
+    print(a.groupby("noise")[["frac_additive", "max_violation"]].mean().round(3))
+
     e = experiment_embeddings()
     e.to_csv(f"{OUT}/embeddings.csv", index=False)
-    plot(e, ["raw", "PCA", "autoencoder"], "adjusted Rand index (higher is better)",
+    plot(e, ["raw", "PCA", "autoencoder", "torch_ae"], "adjusted Rand index (higher is better)",
          "Clone recovery from noisy cells", f"{OUT}/embeddings.png")
-    print(e.groupby("noise")[["raw", "PCA", "autoencoder"]].mean().round(3))
+    print(e.groupby("noise")[["raw", "PCA", "autoencoder", "torch_ae"]].mean().round(3))
