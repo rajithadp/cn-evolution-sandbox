@@ -20,10 +20,11 @@ Real tumour data come without ground truth. A simulator lets me measure accuracy
 
 ## Run it
 
+```bash
 pip install -r requirements.txt
 python -m unittest discover -s tests
 python run_experiments.py
-
+```
 
 ## Results
 Settings: 16 clones and 20 replicate simulations per noise level for tree reconstruction; 8 clones with 40 cells each and 8 replicates per noise level for the embeddings. Noise levels sigma = 0.0 to 1.0. Values are mean ± standard deviation over replicates.
