@@ -27,12 +27,12 @@ python run_experiments.py
 ## Results
 Settings: 16 clones and 20 replicate simulations per noise level for tree reconstruction; 8 clones with 40 cells each and 8 replicates per noise level for the embeddings. Noise levels sigma = 0.0 to 1.0. Values are mean ± standard deviation over replicates.
 
-![Embeddings](images/embeddings.png)
+![Embeddings](results/embeddings.png)
 
 Tree reconstruction
 Tree reconstruction. Neighbour joining (NJ) had a lower normalised Robinson-Foulds (RF) distance than UPGMA at every noise level: 0.235 ± 0.110 versus 0.458 ± 0.113 at sigma = 0.0, and 0.473 ± 0.142 versus 0.623 ± 0.183 at sigma = 1.0. Both were far better than the shuffled-label baseline (0.97 to 0.99). Even at zero noise NJ did not recover the tree exactly, probably because L1 distance between copy-number profiles is not a perfectly additive measure of tree distance (events can overlap, and copy numbers are clipped). UPGMA's weaker result is consistent with its molecular-clock assumption, which the simulated trees do not follow, but I have not tested that explanation separately. At high noise the spread of the two methods overlaps substantially.
 
-![Tree reconstruction](images/tree_reconstruction.png)
+![Tree reconstruction](results/tree_reconstruction.png)
 
 
 Comparing the two methods on the same simulated tree (paired by replicate), NJ gave a lower RF distance than UPGMA in 75% to 100% of the 20 replicates, depending on the noise level (ties not counted). The mean paired difference was 0.15 to 0.24 (SD 0.12 to 0.16). This is based on 20 replicates per noise level in one simulator setting, so it should be read as a descriptive result, not a general claim.
