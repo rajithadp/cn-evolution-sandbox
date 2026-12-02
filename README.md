@@ -19,9 +19,11 @@ Real tumour data come without ground truth. A simulator lets me measure accuracy
 
 ## Run it
 
+```bash
 pip install -r requirements.txt
 python -m unittest discover -s tests
 python run_experiments.py
+```
 
 
 ## Results
@@ -47,13 +49,13 @@ At sigma ≤ 0.4, raw profiles and PCA recovered the clones almost perfectly (AR
 | 0.8 | 0.874 | 0.916 | 0.664 | 0.700 |
 | 1.0 | 0.748 | 0.826 | 0.531 | 0.531 |
 
-- **PCA had the highest mean ARI at sigma ≥ 0.8.** It was about 0.2 to 0.3 ARI above both autoencoders at those noise levels. It was also above the raw profiles (0.916 versus 0.874 at 0.8; 0.826 versus 0.748 at 1.0), but the standard deviations overlap, so I treat that difference as suggestive. In a paired comparison (same seed within each replicate), PCA beat raw profiles in 75% of replicates at sigma = 0.8 and 100% at sigma = 1.0, with mean improvements of +0.042 and +0.078 respectively.
-- **The two autoencoders gave similar results.** The largest difference between them across the six noise levels was 0.089 ARI (at sigma = 0.6, where the PyTorch AE was lower). They share the same architecture and both use the Adam optimiser. They differ in training details: scikit-learn's `MLPRegressor` uses mini-batches of up to 200 samples (which is full-batch here, since n = 40), a small L2 penalty (alpha = 1e-4), and its default Glorot-uniform initialisation, while my PyTorch version uses full-batch Adam, no L2 penalty, and PyTorch's default Linear initialisation. I did not test which of these differences matters, so I make no claim about it.
+- **PCA had the highest mean ARI at sigma ≥ 0.8.** It was about 0.2 to 0.3 ARI above both autoencoders at those noise levels. It was also above the raw profiles (0.916 versus 0.874 at 0.8; 0.826 versus 0.748 at 1.0), but the standard deviations overlap, so I treat that difference as suggestive. In a paired comparison (same seed within each replicate), PCA beat raw profiles in 6 of 8 replicates at sigma = 0.8 and 8 of 8 at sigma = 1.0, with mean improvements of +0.042 and +0.078 respectively.
+- **The two autoencoders gave similar results.** The largest difference between them across the six noise levels was 0.089 ARI (at sigma = 0.6, where the PyTorch AE was lower; the table rounds this to 0.088). They share the same architecture and both use the Adam optimiser, but their training details differ. Scikit-learn's `MLPRegressor` trains on mini-batches of up to 200 samples (out of the 320 cells here, so in two batches), applies a small L2 penalty (alpha = 1e-4), uses Glorot-uniform initialisation, and may stop earlier than `max_iter = 1000` if the loss stops improving. My PyTorch version trains full-batch on all 320 cells, with no L2 penalty, PyTorch's default Linear initialisation, and a fixed 1000 epochs. I did not test which of these differences matters, so I make no claim about it.
 - **Both autoencoders were below the raw profiles at sigma = 0.6.** One possible reason is the limited amount of training data for a nonlinear model, but I did not test this.
 
 ### Additivity of L1 distance between CN profiles
 
-The four-point condition says that, for any four leaves, the two largest of the three pairwise sums of distances must be equal in a perfect tree metric. I measured how far the L1 distances on the simulated profiles are from this, over all 1820 leaf quadruples (C(16,4) = 1820) per replicate, averaged over 5 replicates per noise level.
+The four-point condition says that, for any four leaves, the two largest of the three pairwise sums of distances must be equal in a perfect tree metric. I measured how far the L1 distances on the simulated profiles are from this, over all 1820 leaf quadruples (C(16,4) = 1820) per replicate, averaged over 5 replicate simulations per noise level (not the 20 used for the tree-reconstruction experiment).
 
 - **Exact additivity is not informative.** With continuous noise, equality never holds, so this metric says nothing at sigma > 0. Even without noise, only 6.8% of quadruples were exactly additive.
 - **Relative violation is more informative.** I define it as (largest sum − middle sum) / largest sum. At sigma = 0.0 its median was 4.1% and its 95th percentile 14.0%. Median / 95th percentile across the sweep: 4.1% / 14.0% at sigma = 0.0; 3.1% / 9.6% at 0.2; 2.1% / 6.5% at 0.4; 2.0% / 6.0% at 0.6; 1.9% / 5.6% at 0.8; 1.8% / 5.1% at 1.0.
